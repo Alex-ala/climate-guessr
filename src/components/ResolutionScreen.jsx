@@ -67,6 +67,11 @@ export default function ResolutionScreen({ location, result, onNextRound }) {
               className="chart-img"
             />
           </div>
+
+          <div className="chart-attributions">
+            Climate data: <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo.com</a> · ERA5 / Copernicus C3S<br />
+            Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors
+          </div>
         </div>
 
         <div className="panel-footer">

@@ -6,7 +6,7 @@
 
 /* ── Left panel ── */
 .charts-panel {
-  width: 380px;
+  width: clamp(320px, 33vw, 640px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -60,6 +60,24 @@
   border-radius: 6px;
   border: 1px solid #30363d;
   background: #fff;
+}
+
+.chart-attributions {
+  font-size: 0.68rem;
+  color: #6e7681;
+  line-height: 1.6;
+  padding-top: 0.4rem;
+  border-top: 1px solid #21262d;
+}
+
+.chart-attributions a {
+  color: #8b949e;
+  text-decoration: none;
+}
+
+.chart-attributions a:hover {
+  color: #c9d1d9;
+  text-decoration: underline;
 }
 
 .panel-footer {
