@@ -1,16 +1,13 @@
 import Attributions from './Attributions.jsx'
+import ScoringInfo from './ScoringInfo.jsx'
+import { SCORING_MODES } from '../scoringModes.js'
 import './StartScreen.css'
-
-const SCORING_MODES = [
-  { id: 'distance', name: 'Distance', description: 'The closer your pin is to the real place, the better.' },
-  { id: 'climate', name: 'Climate', description: 'Match the latitude, distance from the sea and elevation, on any continent.' },
-]
 
 export default function StartScreen({
   onStart, exampleLocation, scoringMode, onScoringModeChange, gridStatus,
 }) {
-  const isClimate = scoringMode === 'climate'
-  const canStart = !isClimate || gridStatus === 'ready'
+  const mode = SCORING_MODES.find(m => m.id === scoringMode)
+  const canStart = !mode.loadGrid || gridStatus === 'ready'
 
   return (
     <div className="start-screen">
@@ -28,11 +25,7 @@ export default function StartScreen({
             <li>You'll be shown a <strong>Walter Lieth climate diagram</strong> and a <strong>mean June diurnal cycle</strong> (in local solar time) for a mystery location.</li>
             <li>Study the temperature curve, precipitation pattern, and seasonal rhythm.</li>
             <li>Click on the world map to place your guess.</li>
-            {isClimate ? (
-              <li>Score up to <strong>5 000 pts</strong>: half for latitude (north or south matters), a quarter each for distance from the sea or a large lake, and for elevation. Longitude doesn't count.</li>
-            ) : (
-              <li>Closer guesses score more points — up to <strong>5 000 pts</strong> for a perfect guess.</li>
-            )}
+            <li>Score up to <strong>5 000 pts</strong> per round. What counts depends on the scoring mode you choose below.</li>
           </ol>
         </div>
 
@@ -65,7 +58,7 @@ export default function StartScreen({
         <fieldset className="mode-picker">
           <legend>Scoring</legend>
           <div className="mode-options">
-            {SCORING_MODES.map(({ id, name, description }) => (
+            {SCORING_MODES.map(({ id, name, summary }) => (
               <label key={id} className={`mode-option ${scoringMode === id ? 'selected' : ''}`}>
                 <input
                   type="radio"
@@ -75,21 +68,22 @@ export default function StartScreen({
                   onChange={() => onScoringModeChange(id)}
                 />
                 <span className="mode-name">{name}</span>
-                <span className="mode-description">{description}</span>
+                <span className="mode-description">{summary}</span>
               </label>
             ))}
           </div>
-          {isClimate && gridStatus === 'error' && (
+          <ScoringInfo mode={mode} />
+          {gridStatus === 'error' && (
             <p className="mode-error" role="alert">
-              Couldn't load the data for Climate scoring.{' '}
-              <button type="button" onClick={() => onScoringModeChange('climate')}>Try again</button>
-              {' '}or play with Distance scoring.
+              Couldn't load the data for {mode.name}.{' '}
+              <button type="button" onClick={() => onScoringModeChange(mode.id)}>Try again</button>
+              {' '}or play {SCORING_MODES[0].name}.
             </p>
           )}
         </fieldset>
 
         <button className="btn-start" onClick={onStart} disabled={!canStart}>
-          {isClimate && gridStatus === 'loading' ? 'Loading…' : 'Start Game'}
+          {gridStatus === 'loading' ? 'Loading…' : 'Start Game'}
         </button>
       </div>
     </div>

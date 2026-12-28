@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calcClimateScore, calcScore, haversineKm, parseWorldGrid, sampleGrid } from './scoring.js'
+import { calcGeographyScore, calcScore, haversineKm, parseWorldGrid, sampleGrid } from './scoring.js'
 
 const CELLS = 720 * 1440
 const cell = (lat, lng) => Math.floor((90 - lat) * 4) * 1440 + Math.floor((lng + 180) * 4)
@@ -26,17 +26,17 @@ test('distance scoring', () => {
 
 test('an exact guess scores full points, also on the coast', () => {
   const grid = makeGrid([{ lat: 10, lng: 20, elevation: 0, shoreKm: -5 }])
-  assert.equal(calcClimateScore(grid, { lat: 40, lng: 20 }, { lat: 40, lon: 20 }).score, 5000)
-  assert.equal(calcClimateScore(grid, { lat: 10, lng: 20 }, { lat: 10, lon: 20 }).score, 5000)
+  assert.equal(calcGeographyScore(grid, { lat: 40, lng: 20 }, { lat: 40, lon: 20 }).score, 5000)
+  assert.equal(calcGeographyScore(grid, { lat: 10, lng: 20 }, { lat: 10, lon: 20 }).score, 5000)
 })
 
 test('longitude does not matter', () => {
-  const result = calcClimateScore(makeGrid(), { lat: 40, lng: -120 }, { lat: 40, lon: 100 })
+  const result = calcGeographyScore(makeGrid(), { lat: 40, lng: -120 }, { lat: 40, lon: 100 })
   assert.equal(result.score, 5000)
 })
 
 test('the wrong hemisphere earns no latitude points', () => {
-  const result = calcClimateScore(makeGrid(), { lat: -35, lng: 20 }, { lat: 35, lon: 20 })
+  const result = calcGeographyScore(makeGrid(), { lat: -35, lng: 20 }, { lat: 35, lon: 20 })
   assert.equal(points(result, 'latitude'), 0)
   assert.equal(result.score, 2500)
 })
@@ -48,10 +48,10 @@ test('open ocean earns nothing for sea and elevation, near-shore water counts as
     { lat: 0, lng: 60, elevation: 0, shoreKm: -50 },
   ])
   const target = { lat: 0, lon: 0 }
-  const ocean = calcClimateScore(grid, { lat: 0, lng: 50 }, target)
+  const ocean = calcGeographyScore(grid, { lat: 0, lng: 50 }, target)
   assert.equal(ocean.openOcean, true)
   assert.equal(ocean.score, 2500)
-  assert.ok(calcClimateScore(grid, { lat: 0, lng: 60 }, target).score > 4900)
+  assert.ok(calcGeographyScore(grid, { lat: 0, lng: 60 }, target).score > 4900)
 })
 
 test('longitudes wrap and latitudes are clamped', () => {

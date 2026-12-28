@@ -1,5 +1,5 @@
 """
-Climate Guessr — world grid for the "Climate" scoring mode
+Climate Guessr — world grid for the "Geography Class" scoring mode
 Writes public/data/world_grid.bin, which the browser uses to look up elevation
 and distance from the sea (or a large lake) for any point on the map.
 
@@ -48,9 +48,9 @@ EARTH_RADIUS_KM = 6371
 KM_PER_DEGREE = 111.2
 
 
-def download(url):
+def download(url, name=None):
     """Download url into the cache unless it is already there."""
-    path = CACHE_DIR / url.rsplit("/", 1)[1]
+    path = CACHE_DIR / (name or url.rsplit("/", 1)[1])
     if not path.exists():
         print(f"Downloading {path.name} …", flush=True)
         CACHE_DIR.mkdir(parents=True, exist_ok=True)

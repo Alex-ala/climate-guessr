@@ -1,6 +1,8 @@
+import { useMemo, useState } from 'react'
 import Attributions from './Attributions.jsx'
 import GameMap from './GameMap.jsx'
 import './GameScreen.css'
+import { drawKoppenOverlay } from '../koppenOverlay.js'
 import { MAX_SCORE } from '../scoring.js'
 import './ResolutionScreen.css'
 
@@ -25,12 +27,12 @@ const METRICS = {
   elevation: { label: 'Elevation', format: m => `${m.toLocaleString()} m` },
 }
 
-function ClimateBreakdown({ climate }) {
+function GeographyBreakdown({ geography }) {
   return (
     <div className="metric-list">
-      {climate.metrics.map(({ id, guess, actual, points, max }) => {
+      {geography.metrics.map(({ id, guess, actual, points, max }) => {
         const { label, format } = METRICS[id]
-        const inOcean = climate.openOcean && id !== 'latitude'
+        const inOcean = geography.openOcean && id !== 'latitude'
         return (
           <div key={id} className="metric">
             <div className="metric-head">
@@ -50,8 +52,49 @@ function ClimateBreakdown({ climate }) {
   )
 }
 
-export default function ResolutionScreen({ location, result, onNextRound }) {
-  const { guess, distanceKm, score, climate } = result
+function describeSteps({ guess, steps }) {
+  if (!guess) return 'Your pin is in the open ocean, which has no climate class.'
+  if (steps === 0) return 'Exactly right: both places are in the same class.'
+  if (steps === 1) return '1 step apart: neighbouring classes.'
+  return `${steps} steps apart.`
+}
+
+function KoppenClassCard({ title, koppenClass }) {
+  return (
+    <div className="koppen-class">
+      <span className="stat-label">{title}</span>
+      <div className="koppen-class-head">
+        <span className="koppen-swatch" style={{ background: `rgb(${koppenClass.color.join(' ')})` }} />
+        <strong>{koppenClass.code}</strong>
+        <span>{koppenClass.name}</span>
+      </div>
+      <p>{koppenClass.definition}</p>
+    </div>
+  )
+}
+
+function KoppenBreakdown({ koppen }) {
+  const { guess, actual, steps } = koppen
+  return (
+    <div className="koppen-breakdown">
+      <p>{describeSteps(koppen)}</p>
+      {guess && steps > 0 && <KoppenClassCard title="Your guess" koppenClass={guess} />}
+      <KoppenClassCard
+        title={steps === 0 ? 'Your guess and real location' : 'Real location'}
+        koppenClass={actual}
+      />
+    </div>
+  )
+}
+
+export default function ResolutionScreen({ location, result, koppenGrid, onNextRound }) {
+  const { guess, distanceKm, score, geography, koppen } = result
+  const [showZones, setShowZones] = useState(true)
+  const overlayUrl = useMemo(() => {
+    if (!koppen) return null
+    const ids = [koppen.guess, koppen.actual].filter(Boolean).map(c => c.id)
+    return drawKoppenOverlay(koppenGrid, ids)
+  }, [koppen, koppenGrid])
 
   return (
     <div className="game-screen">
@@ -64,7 +107,8 @@ export default function ResolutionScreen({ location, result, onNextRound }) {
           <div className="result-location">
             <span className="result-name">{location.name}</span>
             <span className="result-country">{location.country}</span>
-            <span className="result-zone">{location.climate_zone}</span>
+            {/* Climate Guru shows the class in its own card below */}
+            {!koppen && <span className="result-zone">{location.climate_zone}</span>}
           </div>
 
           <div className="result-stats">
@@ -80,7 +124,8 @@ export default function ResolutionScreen({ location, result, onNextRound }) {
 
           <ScoreBar score={score} />
 
-          {climate && <ClimateBreakdown climate={climate} />}
+          {geography && <GeographyBreakdown geography={geography} />}
+          {koppen && <KoppenBreakdown koppen={koppen} />}
 
           <div className="legend">
             <span className="legend-dot guess-dot" /> Your guess
@@ -107,7 +152,7 @@ export default function ResolutionScreen({ location, result, onNextRound }) {
             />
           </div>
 
-          <Attributions showGrid={Boolean(climate)} />
+          <Attributions showGrid={Boolean(geography)} showKoppen={Boolean(koppen)} />
         </div>
 
         <div className="panel-footer">
@@ -122,7 +167,18 @@ export default function ResolutionScreen({ location, result, onNextRound }) {
           mode="resolve"
           guessPin={guess}
           realPin={location}
+          overlayUrl={showZones ? overlayUrl : null}
         />
+        {overlayUrl && (
+          <button
+            type="button"
+            className="btn-zones"
+            aria-pressed={showZones}
+            onClick={() => setShowZones(!showZones)}
+          >
+            {showZones ? 'Hide climate zones' : 'Show climate zones'}
+          </button>
+        )}
       </div>
     </div>
   )

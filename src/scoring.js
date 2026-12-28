@@ -1,6 +1,6 @@
 export const MAX_SCORE = 5000
 
-// ── Distance mode ──────────────────────────────────────────────────────────
+// ── Classic Guessr: distance ──────────────────────────────────────────────────────────
 
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371
@@ -17,12 +17,12 @@ export function calcScore(distanceKm) {
   return Math.round(MAX_SCORE * Math.exp(-distanceKm / 1500))
 }
 
-// ── Climate mode ───────────────────────────────────────────────────────────
+// ── Geography Class: latitude, sea, elevation ───────────────────────────────────────────────────────────
 // Each metric earns max * exp(-(difference / scale)²) points.
 
-const LATITUDE = { max: 2500, scale: 12 }     // degrees
-const SEA = { max: 1250, scale: 0.8 }         // difference in ln(1 + km / SEA_LOG_KM)
-const ELEVATION = { max: 1250, scale: 600 }   // metres
+export const LATITUDE = { max: 2500, scale: 12 }     // degrees
+export const SEA = { max: 1250, scale: 0.8 }         // difference in ln(1 + km / SEA_LOG_KM)
+export const ELEVATION = { max: 1250, scale: 600 }   // metres
 const SEA_LOG_KM = 50
 // Water further than this from land counts as open ocean
 const OPEN_OCEAN_KM = 50
@@ -32,6 +32,19 @@ const GRID_ROWS = 720
 const GRID_COLS = 1440
 const GRID_CELLS = GRID_ROWS * GRID_COLS
 const CELLS_PER_DEGREE = 4
+
+// Row and column in a world grid that starts at 90°N 180°W. The map repeats
+// sideways, so longitudes outside ±180 are valid input.
+export function gridCell(lat, lng, cellsPerDegree) {
+  const rows = 180 * cellsPerDegree
+  const cols = 360 * cellsPerDegree
+  const row = Math.floor((90 - lat) * cellsPerDegree)
+  const col = Math.floor((lng + 180) * cellsPerDegree)
+  return {
+    row: Math.min(Math.max(row, 0), rows - 1),
+    col: ((col % cols) + cols) % cols,
+  }
+}
 
 export function parseWorldGrid(buffer) {
   if (buffer.byteLength !== GRID_CELLS * 2 * 2) {
@@ -49,13 +62,9 @@ export async function loadWorldGrid() {
   return parseWorldGrid(await response.arrayBuffer())
 }
 
-// The map repeats sideways, so longitudes outside ±180 are valid input
 export function sampleGrid(grid, lat, lng) {
-  const row = Math.floor((90 - lat) * CELLS_PER_DEGREE)
-  const col = Math.floor((lng + 180) * CELLS_PER_DEGREE)
-  const clampedRow = Math.min(Math.max(row, 0), GRID_ROWS - 1)
-  const wrappedCol = ((col % GRID_COLS) + GRID_COLS) % GRID_COLS
-  const index = clampedRow * GRID_COLS + wrappedCol
+  const { row, col } = gridCell(lat, lng, CELLS_PER_DEGREE)
+  const index = row * GRID_COLS + col
 
   const shoreKm = grid.shoreKm[index]
   if (shoreKm < 0) {
@@ -68,7 +77,7 @@ function metricPoints({ max, scale }, difference) {
   return Math.round(max * Math.exp(-((difference / scale) ** 2)))
 }
 
-export function calcClimateScore(grid, guess, location) {
+export function calcGeographyScore(grid, guess, location) {
   const guessed = sampleGrid(grid, guess.lat, guess.lng)
   const actual = sampleGrid(grid, location.lat, location.lon)
   const seaLog = km => Math.log(1 + km / SEA_LOG_KM)

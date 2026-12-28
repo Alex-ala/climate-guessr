@@ -3,6 +3,7 @@
 # Chart data is NOT generated here. Before building, run:
 #   python scripts/generate_charts.py
 #   python scripts/generate_world_grid.py
+#   python scripts/generate_koppen_grid.py
 
 FROM docker.io/library/node:22-alpine AS build
 WORKDIR /app
@@ -24,6 +25,11 @@ RUN node -e ' \
   const grid = "public/data/world_grid.bin"; \
   if (!fs.existsSync(grid) || fs.statSync(grid).size !== 720 * 1440 * 2 * 2) { \
     console.error("World grid missing or incomplete; run scripts/generate_world_grid.py first."); \
+    process.exit(1); \
+  } \
+  const koppen = "public/data/koppen.bin"; \
+  if (!fs.existsSync(koppen) || fs.statSync(koppen).size !== 1800 * 3600) { \
+    console.error("Koppen-Geiger grid missing or incomplete; run scripts/generate_koppen_grid.py first."); \
     process.exit(1); \
   } \
   console.log("Packaging " + locs.length + " locations");'

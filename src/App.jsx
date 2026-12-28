@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import StartScreen from './components/StartScreen.jsx'
 import GuessScreen from './components/GuessScreen.jsx'
 import ResolutionScreen from './components/ResolutionScreen.jsx'
-import { calcClimateScore, calcScore, haversineKm, loadWorldGrid } from './scoring.js'
+import { calcKoppenScore } from './koppen.js'
+import { calcGeographyScore, calcScore, haversineKm } from './scoring.js'
+import { SCORING_MODES } from './scoringModes.js'
 
 export default function App() {
   const [locations, setLocations] = useState([])
@@ -12,8 +14,8 @@ export default function App() {
   const [guess, setGuess] = useState(null)
   const [result, setResult] = useState(null)
   const [scoringMode, setScoringMode] = useState('distance')
-  const [worldGrid, setWorldGrid] = useState(null)
-  const [gridStatus, setGridStatus] = useState('idle') // idle | loading | ready | error
+  // By mode id: { status: 'loading' | 'ready' | 'error', data }
+  const [grids, setGrids] = useState({})
 
   useEffect(() => {
     fetch('/data/locations.json')
@@ -36,17 +38,17 @@ export default function App() {
 
   function handleScoringModeChange(mode) {
     setScoringMode(mode)
-    // Only Climate mode needs the grid. Selecting it again retries a failed load.
-    if (mode !== 'climate' || gridStatus === 'loading' || gridStatus === 'ready') return
-    setGridStatus('loading')
-    loadWorldGrid()
-      .then(grid => {
-        setWorldGrid(grid)
-        setGridStatus('ready')
-      })
+    const { loadGrid } = SCORING_MODES.find(m => m.id === mode)
+    const status = grids[mode]?.status
+    // Selecting a mode again retries a failed load
+    if (!loadGrid || status === 'loading' || status === 'ready') return
+    const setGrid = grid => setGrids(previous => ({ ...previous, [mode]: grid }))
+    setGrid({ status: 'loading' })
+    loadGrid()
+      .then(data => setGrid({ status: 'ready', data }))
       .catch(err => {
-        console.error('Failed to load world grid:', err)
-        setGridStatus('error')
+        console.error(`Failed to load data for ${mode} scoring:`, err)
+        setGrid({ status: 'error' })
       })
   }
 
@@ -65,14 +67,19 @@ export default function App() {
       latlng.lat, latlng.lng,
       currentLocation.lat, currentLocation.lon
     )
-    const climate = scoringMode === 'climate'
-      ? calcClimateScore(worldGrid, latlng, currentLocation)
+    const grid = grids[scoringMode]?.data
+    const geography = scoringMode === 'geography'
+      ? calcGeographyScore(grid, latlng, currentLocation)
+      : null
+    const koppen = scoringMode === 'koppen'
+      ? calcKoppenScore(grid, latlng, currentLocation)
       : null
     setResult({
       guess: latlng,
       distanceKm: Math.round(distanceKm),
-      score: climate ? climate.score : calcScore(distanceKm),
-      climate,
+      score: (geography ?? koppen)?.score ?? calcScore(distanceKm),
+      geography,
+      koppen,
     })
     setStage('resolved')
   }
@@ -96,7 +103,7 @@ export default function App() {
         exampleLocation={locations[0] ?? null}
         scoringMode={scoringMode}
         onScoringModeChange={handleScoringModeChange}
-        gridStatus={gridStatus}
+        gridStatus={grids[scoringMode]?.status}
       />
     )
   }
@@ -116,6 +123,7 @@ export default function App() {
     <ResolutionScreen
       location={currentLocation}
       result={result}
+      koppenGrid={grids.koppen?.data}
       onNextRound={handleNextRound}
     />
   )

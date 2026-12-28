@@ -1,0 +1,36 @@
+.scoring-info {
+  margin-top: 1rem;
+  padding: 1.2rem 1.4rem;
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #c9d1d9;
+}
+
+.scoring-info h3 {
+  font-size: 1rem;
+  color: #e6edf3;
+}
+
+.points-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.points-table td {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid #21262d;
+}
+
+.points-table td:last-child {
+  padding-left: 1rem;
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 700;
+  color: #f0a500;
+}
