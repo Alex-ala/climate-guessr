@@ -1,0 +1,9 @@
+# Local run: docker compose up --build   →   http://localhost:8080
+# Use another port with: PORT=9000 docker compose up --build
+services:
+  climate-guessr:
+    build: .
+    image: climate-guessr
+    ports:
+      # Only reachable from this computer
+      - "127.0.0.1:${PORT:-8080}:80"

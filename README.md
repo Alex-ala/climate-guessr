@@ -2,6 +2,15 @@
 
 Guess a place on the world map from its climate charts.
 
+## Run locally
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:8080. For another port, use
+`PORT=9000 docker compose up --build`. Stop it with `Ctrl+C`.
+
 ## Data sources
 
 The files in `public/charts/` and `public/data/` are derived from the sources
