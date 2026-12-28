@@ -62,24 +62,6 @@
   background: #fff;
 }
 
-.chart-attributions {
-  font-size: 0.68rem;
-  color: #6e7681;
-  line-height: 1.6;
-  padding-top: 0.4rem;
-  border-top: 1px solid #21262d;
-}
-
-.chart-attributions a {
-  color: #8b949e;
-  text-decoration: none;
-}
-
-.chart-attributions a:hover {
-  color: #c9d1d9;
-  text-decoration: underline;
-}
-
 .panel-footer {
   padding: 1rem;
   border-top: 1px solid #30363d;

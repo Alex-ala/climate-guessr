@@ -2,21 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import StartScreen from './components/StartScreen.jsx'
 import GuessScreen from './components/GuessScreen.jsx'
 import ResolutionScreen from './components/ResolutionScreen.jsx'
-
-function haversineKm(lat1, lon1, lat2, lon2) {
-  const R = 6371
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLon = (lon2 - lon1) * Math.PI / 180
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLon / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
-function calcScore(distanceKm) {
-  return Math.round(5000 * Math.exp(-distanceKm / 1500))
-}
+import { calcClimateScore, calcScore, haversineKm, loadWorldGrid } from './scoring.js'
 
 export default function App() {
   const [locations, setLocations] = useState([])
@@ -25,6 +11,9 @@ export default function App() {
   const [usedIds, setUsedIds] = useState(new Set())
   const [guess, setGuess] = useState(null)
   const [result, setResult] = useState(null)
+  const [scoringMode, setScoringMode] = useState('distance')
+  const [worldGrid, setWorldGrid] = useState(null)
+  const [gridStatus, setGridStatus] = useState('idle') // idle | loading | ready | error
 
   useEffect(() => {
     fetch('/data/locations.json')
@@ -45,6 +34,22 @@ export default function App() {
     return available[Math.floor(Math.random() * available.length)]
   }, [locations, usedIds])
 
+  function handleScoringModeChange(mode) {
+    setScoringMode(mode)
+    // Only Climate mode needs the grid. Selecting it again retries a failed load.
+    if (mode !== 'climate' || gridStatus === 'loading' || gridStatus === 'ready') return
+    setGridStatus('loading')
+    loadWorldGrid()
+      .then(grid => {
+        setWorldGrid(grid)
+        setGridStatus('ready')
+      })
+      .catch(err => {
+        console.error('Failed to load world grid:', err)
+        setGridStatus('error')
+      })
+  }
+
   function handleStart() {
     const loc = pickLocation(new Set())
     if (!loc) return
@@ -60,10 +65,14 @@ export default function App() {
       latlng.lat, latlng.lng,
       currentLocation.lat, currentLocation.lon
     )
+    const climate = scoringMode === 'climate'
+      ? calcClimateScore(worldGrid, latlng, currentLocation)
+      : null
     setResult({
       guess: latlng,
       distanceKm: Math.round(distanceKm),
-      score: calcScore(distanceKm),
+      score: climate ? climate.score : calcScore(distanceKm),
+      climate,
     })
     setStage('resolved')
   }
@@ -81,7 +90,15 @@ export default function App() {
   }
 
   if (stage === 'start') {
-    return <StartScreen onStart={handleStart} exampleLocation={locations[0] ?? null} />
+    return (
+      <StartScreen
+        onStart={handleStart}
+        exampleLocation={locations[0] ?? null}
+        scoringMode={scoringMode}
+        onScoringModeChange={handleScoringModeChange}
+        gridStatus={gridStatus}
+      />
+    )
   }
 
   if (stage === 'guessing') {

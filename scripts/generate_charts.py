@@ -8,11 +8,15 @@ Usage:
     cd <repo-root>
     pip install -r scripts/requirements.txt
     python scripts/generate_charts.py
+    python scripts/generate_charts.py --only manaus tokyo   # just these
 
 Charts are saved to public/charts/
+Fetched values are kept in .cache/climate/, so charts can be redrawn offline
+(delete the chart files and run again)
 Metadata is saved to public/data/locations.json
 """
 
+import argparse
 import json
 import time
 import sys
@@ -31,8 +35,10 @@ from tqdm import tqdm
 ROOT = Path(__file__).parent.parent
 CHARTS_DIR = ROOT / 'public' / 'charts'
 DATA_DIR = ROOT / 'public' / 'data'
+CACHE_DIR = ROOT / '.cache' / 'climate'
 CHARTS_DIR.mkdir(parents=True, exist_ok=True)
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── Location catalogue ─────────────────────────────────────────────────────
 LOCATIONS = [
@@ -217,7 +223,28 @@ def fetch_with_retry(url, params, max_retries=3):
             if attempt == max_retries - 1:
                 raise
             time.sleep(5)
-    return None
+    raise RuntimeError("still rate limited, try again later")
+
+
+def cached(name, fetch, lat, lon):
+    """Return fetch(lat, lon) as two arrays, from the cache if possible."""
+    path = CACHE_DIR / f"{name}.json"
+    if path.exists():
+        temp, precip = json.loads(path.read_text())
+    else:
+        temp, precip = fetch(lat, lon)
+        path.write_text(json.dumps([list(temp), list(precip)]))
+        time.sleep(0.4)
+    return np.array(temp), np.array(precip)
+
+
+def to_solar_time(hourly, lon):
+    """Shift 24 hourly UTC values to local solar time (within 30 minutes).
+
+    Not the official time zone: its offset from solar time would hint at the
+    country, while solar time gives nothing away about the longitude.
+    """
+    return np.roll(hourly, round(lon / 15))
 
 
 def fetch_monthly_climate(lat, lon):
@@ -257,7 +284,7 @@ def fetch_monthly_climate(lat, lon):
 
 
 def fetch_diurnal_june(lat, lon, years=(2019, 2020, 2021, 2022, 2023)):
-    """Return (diurnal_temp[24], diurnal_precip[24]) — mean June diurnal cycle."""
+    """Return (diurnal_temp[24], diurnal_precip[24]) — mean June diurnal cycle by UTC hour."""
     all_hourly = []
     for year in years:
         data = fetch_with_retry(ARCHIVE_URL, {
@@ -378,7 +405,7 @@ def plot_diurnal_june(diurnal_temp, diurnal_precip, out_path):
         ax1.plot(hours, diurnal_temp, color=color_t, linewidth=2.5)
         ax1.fill_between(hours, diurnal_temp.min(), diurnal_temp,
                          color=color_t, alpha=0.12)
-        ax1.set_xlabel("Hour (UTC)", fontsize=10)
+        ax1.set_xlabel("Hour (local solar time)", fontsize=10)
         ax1.set_ylabel("Temperature (°C)", color=color_t, fontsize=10)
         ax1.tick_params(axis="y", labelcolor=color_t)
         ax1.set_xticks(range(0, 24, 3))
@@ -392,7 +419,7 @@ def plot_diurnal_june(diurnal_temp, diurnal_precip, out_path):
         ax2.tick_params(axis="y", labelcolor=color_p)
 
         ax1.set_title(
-            "Mean Diurnal Cycle (June, UTC)",
+            "Mean Diurnal Cycle (June, local solar time)",
             fontsize=11, fontweight="bold",
         )
 
@@ -408,34 +435,48 @@ def plot_diurnal_june(diurnal_temp, diurnal_precip, out_path):
 # ── Main ───────────────────────────────────────────────────────────────────
 
 def main():
+    parser = argparse.ArgumentParser(description="Generate climate charts")
+    parser.add_argument("--only", nargs="+", metavar="ID",
+                        help="only include these location ids")
+    args = parser.parse_args()
+
+    locations = LOCATIONS
+    if args.only:
+        unknown = set(args.only) - {loc["id"] for loc in LOCATIONS}
+        if unknown:
+            parser.error(f"unknown location ids: {', '.join(sorted(unknown))}")
+        locations = [loc for loc in LOCATIONS if loc["id"] in args.only]
+
     output_locations = []
     failed = []
 
-    print(f"Processing {len(LOCATIONS)} locations …\n")
+    print(f"Processing {len(locations)} locations …\n")
 
-    for loc in tqdm(LOCATIONS, unit="loc"):
+    for loc in tqdm(locations, unit="loc"):
         loc_id = loc["id"]
         name = loc["name"]
         lat, lon = loc["lat"], loc["lon"]
 
         wl_path = CHARTS_DIR / f"{loc_id}_walter_lieth.png"
-        dj_path = CHARTS_DIR / f"{loc_id}_diurnal_june.png"
+        dj_path = CHARTS_DIR / f"{loc_id}_diurnal_june_local.png"
 
         # Skip if both charts already exist (allows resuming interrupted runs)
         if wl_path.exists() and dj_path.exists():
             tqdm.write(f"  ✓ {name} (cached)")
         else:
             try:
-                tqdm.write(f"  → {name}: fetching monthly climate …")
-                monthly_temp, monthly_precip = fetch_monthly_climate(lat, lon)
-                time.sleep(0.4)
+                if not wl_path.exists():
+                    tqdm.write(f"  → {name}: monthly climate …")
+                    plot_walter_lieth(
+                        *cached(f"{loc_id}_monthly", fetch_monthly_climate, lat, lon),
+                        wl_path)
 
-                tqdm.write(f"  → {name}: fetching diurnal June …")
-                diurnal_temp, diurnal_precip = fetch_diurnal_june(lat, lon)
-                time.sleep(0.4)
+                if not dj_path.exists():
+                    tqdm.write(f"  → {name}: diurnal June …")
+                    temp, precip = cached(f"{loc_id}_june", fetch_diurnal_june, lat, lon)
+                    plot_diurnal_june(
+                        to_solar_time(temp, lon), to_solar_time(precip, lon), dj_path)
 
-                plot_walter_lieth(monthly_temp, monthly_precip, wl_path)
-                plot_diurnal_june(diurnal_temp, diurnal_precip, dj_path)
                 tqdm.write(f"  ✓ {name}")
 
             except Exception as e:
@@ -446,7 +487,7 @@ def main():
         output_locations.append({
             **loc,
             "walter_lieth_chart": f"/charts/{loc_id}_walter_lieth.png",
-            "diurnal_june_chart": f"/charts/{loc_id}_diurnal_june.png",
+            "diurnal_june_chart": f"/charts/{loc_id}_diurnal_june_local.png",
         })
 
     locations_path = DATA_DIR / "locations.json"

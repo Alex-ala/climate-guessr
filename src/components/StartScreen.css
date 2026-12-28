@@ -149,3 +149,98 @@
 .btn-start:active {
   transform: translateY(0);
 }
+
+.btn-start:disabled {
+  background: #21262d;
+  color: #8b949e;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.mode-picker {
+  border: none;
+  margin: 0 0 2rem;
+  padding: 0;
+}
+
+.mode-picker legend {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #8b949e;
+  margin-bottom: 0.8rem;
+}
+
+.mode-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 600px) {
+  .mode-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mode-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 0.6rem;
+  align-items: center;
+  align-content: start;
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  cursor: pointer;
+}
+
+.mode-option:hover {
+  border-color: #8b949e;
+}
+
+.mode-option.selected {
+  border-color: #2ea043;
+}
+
+.mode-option:focus-within {
+  outline: 2px solid #2ea043;
+  outline-offset: 2px;
+}
+
+.mode-option input {
+  accent-color: #2ea043;
+}
+
+.mode-name {
+  font-weight: 700;
+  color: #e6edf3;
+}
+
+.mode-description {
+  grid-column: 2;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #8b949e;
+}
+
+.mode-error {
+  margin-top: 0.8rem;
+  color: #ff7b72;
+}
+
+.mode-error button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.start-example .chart-attributions {
+  margin-top: 1rem;
+}

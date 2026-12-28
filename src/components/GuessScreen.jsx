@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Attributions from './Attributions.jsx'
 import GameMap from './GameMap.jsx'
 import './GameScreen.css'
 
@@ -30,7 +31,7 @@ export default function GuessScreen({ location, onGuess, guess, onGuessChange })
           </div>
 
           <div className="chart-block">
-            <span className="chart-label">Mean Diurnal Cycle — June</span>
+            <span className="chart-label">Mean Diurnal Cycle — June, Local Solar Time</span>
             <img
               src={location.diurnal_june_chart}
               alt="Diurnal June climate chart"
@@ -38,10 +39,7 @@ export default function GuessScreen({ location, onGuess, guess, onGuessChange })
             />
           </div>
 
-          <div className="chart-attributions">
-            Climate data: <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo.com</a> · ERA5 / Copernicus C3S<br />
-            Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors
-          </div>
+          <Attributions />
         </div>
 
         <div className="panel-footer">

@@ -1,7 +1,8 @@
 # Dependencies
 node_modules/
-public/charts/
-public/data/
+
+# Cached downloads and API responses (scripts/)
+.cache/
 
 # Build output
 dist/
